@@ -7,6 +7,7 @@ using namespace std;
 char board[H][W] = {};
 
 int x, y, b;
+int speed = 500;
 char blocks[][4][4] ={
         {{' ','I',' ',' '},
          {' ','I',' ',' '},
@@ -120,6 +121,8 @@ void removeLine(){
             for (int j = 1; j < W-1; j++)
                 board[1][j] = ' ';
 
+            speed -= 50;
+            if (speed < 100) speed = 100;    
             i++; 
         }
     }
@@ -153,7 +156,7 @@ int main()
         }
         block2Board();
         draw();
-        _sleep(500);
+        _sleep(speed);
     }
     return 0;
 }
