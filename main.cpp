@@ -108,6 +108,31 @@ void draw(){
     for (int i = 0 ; i < H ; i++, cout<<endl)
         for (int j = 0 ; j < W ; j++) cout<<board[i][j];
 }
+int removeLine(){
+    int linesRemoved = 0;
+    for (int i = H - 2; i >= 1; i--){
+        bool isFull = true;
+        for (int j = 1; j <= W - 2; j++){
+            if (board[i][j] == ' '){
+                isFull = false;
+                break;
+            }
+        }
+        if (isFull){
+            linesRemoved++;
+            for (int k = i; k >= 2; k--){
+                for (int j = 1; j <= W - 2; j++){
+                    board[k][j] = board[k - 1][j];
+                }
+            }
+            for (int j = 1; j <= W - 2; j++){
+                board[1][j] = ' ';
+            }
+            i++;
+        }
+    }
+    return linesRemoved;
+}
 
 int main()
 {
