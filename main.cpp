@@ -103,6 +103,12 @@ void initBoard(){
             if (i == 0 || i == H-1 || j ==0 || j == W-1) board[i][j] = '#';
             else board[i][j] = ' ';
 }
+void gameOver(){
+    system("cls");
+    cout << "GAME OVER" << endl;
+    // TODO (Minh): xu ly logic khi thua
+    // TODO (Ngoc): thiet ke giao dien GAME OVER
+}
 void removeLine(){
     for (int i = H-2; i >= 1; i--){
         bool full = true;
@@ -122,8 +128,8 @@ void removeLine(){
                 board[1][j] = ' ';
 
             speed -= 50;
-            if (speed < 100) speed = 100;    
-            i++; 
+            if (speed < 100) speed = 100;
+            i++;
         }
     }
 }
