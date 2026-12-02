@@ -1,5 +1,6 @@
 #include <iostream>
 #include <conio.h>
+#include <windows.h>
 #include <iomanip>
 #include <cstring>
 
@@ -33,6 +34,9 @@ public:
     void save()    { memcpy(bak, shape, sizeof shape); bakState = state; }
     void restore() { memcpy(shape, bak, sizeof shape); state = bakState; }
 };
+
+// Du lieu cac khoi (lay tu code cua thay)
+
 class IBlock : public Blocks {
 public:
     IBlock() { load("    ","IIII","    ","    "); }
@@ -151,8 +155,51 @@ int Board::removeLines(){
 
 // ===================== Renderer: ve man hinh =====================
 class Renderer {
+private:
+    void setColor(int c){ SetConsoleTextAttribute(GetStdHandle(STD_OUTPUT_HANDLE), c); }
+    void gotoxy(int px, int py){
+        COORD p = {(SHORT)px, (SHORT)py};
+        SetConsoleCursorPosition(GetStdHandle(STD_OUTPUT_HANDLE), p);
+    }
+    int colorOf(char c){
+        switch (c){
+            case 'I': return 11;   // cyan
+            case 'O': return 14;   // vang
+            case 'T': return 13;   // tim
+            case 'S': return 10;   // xanh la
+            case 'Z': return 12;   // do
+            case 'J': return 9;    // xanh duong
+            case 'L': return 6;    // cam
+        }
+        return 7;
+    }
+    void drawCell(char c){
+        if (c == '#')      { setColor(0x70); cout << "  "; }              // tuong
+        else if (c == ' ') { setColor(8);    cout << " ."; }              // o trong (luoi mo)
+        else               { setColor(colorOf(c) << 4); cout << "  "; }   // khoi co mau
+    }
+    void drawNext(int i, const Blocks* next){
+        setColor(7);
+        if (i == 0) cout << "   NEXT";
+        else if (i == 1 || i == 6) cout << "   +--------+";
+        else if (i >= 2 && i <= 5 && next != NULL){
+            cout << "   |";
+            for (int j = 0; j < 4; j++){
+                char c = next->at(i-2, j);
+                setColor(c == ' ' ? 7 : colorOf(c) << 4);
+                cout << "  ";
+            }
+            setColor(7);
+            cout << "|";
+        }
+    }
 public:
+    void hideCursor(){
+        CONSOLE_CURSOR_INFO ci = {1, FALSE};
+        SetConsoleCursorInfo(GetStdHandle(STD_OUTPUT_HANDLE), &ci);
+    }
     void draw(const Board& board, const Blocks* next, int score, int lines);
+    void drawGameOver();
 private:
     void drawPanel(int i, int score, int lines){
         switch (i){
@@ -170,13 +217,31 @@ private:
     }
 };
 void Renderer::draw(const Board& board, const Blocks* next, int score, int lines){
-    system("cls");
+    gotoxy(0, 0);   // ve de len cho cu thay cho system("cls") -> het nhap nhay
 
     for (int i = 0 ; i < H ; i++){
-        for (int j = 0 ; j < W ; j++) cout<<board.get(i,j);
+        for (int j = 0 ; j < W ; j++) drawCell(board.get(i,j));
+        drawNext(i, next);
         drawPanel(i, score, lines);
+        setColor(7);
         cout << endl;
     }
+}
+void Renderer::drawGameOver(){
+    const char* msg[] = {
+        "+----------------+",
+        "|   GAME  OVER   |",
+        "+----------------+",
+        "|  Press any key |",
+        "+----------------+"
+    };
+    setColor(0x4F);   // chu trang tren nen do
+    for (int i = 0; i < 5; i++){
+        gotoxy(6, H/2 - 2 + i);
+        cout << msg[i];
+    }
+    setColor(7);
+    gotoxy(0, H + 1);
 }
 
 // ===================== Game: dieu khien tro choi =====================
@@ -186,6 +251,7 @@ private:
     int score, lines;   // hien thi o khung ben phai (Minh se tinh)
     Renderer renderer;
     Blocks* cur;
+    Blocks* nxt;   // khoi tiep theo
     int x, y;
     int speed;
     bool quit;
@@ -208,15 +274,18 @@ Game::Game(){
     score = 0; lines = 0;
     speed = 500;
     quit = false;
+    nxt = newBlock(rand()%7);
     spawn();
 }
 Game::~Game(){
     delete cur;
+    delete nxt;
 }
 void Game::spawn(){
     x = 5; y = 0;
     delete cur;
-    cur = newBlock(rand()%7);
+    cur = nxt;
+    nxt = newBlock(rand()%7);
 }
 void Game::handleInput(){
     if (kbhit()){
@@ -263,12 +332,11 @@ void Game::onLinesCleared(int n){
     }
 }
 void Game::gameOver(){
-    system("cls");
-    cout << "GAME OVER" << endl;
-    // TODO (Minh): xu ly logic khi thua
-    // TODO (Ngoc): thiet ke giao dien GAME OVER
+    renderer.drawGameOver();   // khung GAME OVER do giua ban co
+    getch();
 }
 void Game::run(){
+    renderer.hideCursor();
     system("title TETRIS");
     system("mode con cols=56 lines=24");
     while (!quit){
@@ -279,8 +347,8 @@ void Game::run(){
         else lockBlock();
         if (quit) break;
         board.put(*cur, x, y);
-        renderer.draw(board, NULL, score, lines);
-        _sleep(speed);
+        renderer.draw(board, nxt, score, lines);
+        Sleep(speed);
     }
 }
 
