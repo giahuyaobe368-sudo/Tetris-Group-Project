@@ -1,5 +1,6 @@
 #include <iostream>
 #include <conio.h>
+#include <iomanip>
 #include <cstring>
 
 using namespace std;
@@ -152,18 +153,37 @@ int Board::removeLines(){
 class Renderer {
 public:
     void draw(const Board& board, const Blocks* next, int score, int lines);
+private:
+    void drawPanel(int i, int score, int lines){
+        switch (i){
+            case 8:  cout << "   +---------------+"; break;
+            case 9:  cout << "   | SCORE: " << left << setw(7) << score << "|"; break;
+            case 10: cout << "   | LINES: " << left << setw(7) << lines << "|"; break;
+            case 11: cout << "   +---------------+"; break;
+            case 13: cout << "          +---+"; break;
+            case 14: cout << "          | ^ |  XOAY"; break;
+            case 15: cout << "      +---+---+---+"; break;
+            case 16: cout << "      | < | v | > |"; break;
+            case 17: cout << "      +---+---+---+  MUI TEN"; break;
+            case 18: cout << "   [P] Pause   [Q] Quit"; break;
+        }
+    }
 };
 void Renderer::draw(const Board& board, const Blocks* next, int score, int lines){
     system("cls");
 
-    for (int i = 0 ; i < H ; i++, cout<<endl)
+    for (int i = 0 ; i < H ; i++){
         for (int j = 0 ; j < W ; j++) cout<<board.get(i,j);
+        drawPanel(i, score, lines);
+        cout << endl;
+    }
 }
 
 // ===================== Game: dieu khien tro choi =====================
 class Game {
 private:
     Board board;
+    int score, lines;   // hien thi o khung ben phai (Minh se tinh)
     Renderer renderer;
     Blocks* cur;
     int x, y;
@@ -172,6 +192,7 @@ private:
 
     void spawn();
     void handleInput();
+    void pauseGame();
     void rotateBlock();
     void lockBlock();
     void onLinesCleared(int n);
@@ -184,6 +205,7 @@ public:
 Game::Game(){
     srand(time(0));
     cur = NULL;
+    score = 0; lines = 0;
     speed = 500;
     quit = false;
     spawn();
@@ -198,14 +220,32 @@ void Game::spawn(){
 }
 void Game::handleInput(){
     if (kbhit()){
-        char c = getch();
+        int c = getch();
+        if (c == 224 || c == 0){          // phim mui ten -> doi sang W A S D
+            c = getch();
+            if (c == 75) c = 'a';         // trai
+            else if (c == 77) c = 'd';    // phai
+            else if (c == 80) c = 's';    // xuong nhanh
+            else if (c == 72) c = 'w';    // len = xoay
+        }
+        if (c >= 'A' && c <= 'Z') c += 32;   // cho phep CapsLock
         if (c == 'a' && board.canMove(*cur, x, y, -1, 0)) x--;
         if (c == 'd' && board.canMove(*cur, x, y,  1, 0)) x++;
         if (c == 's' && board.canMove(*cur, x, y,  0, 1)) y++;
         if (c == 'w') rotateBlock();
+        if (c == 'p') pauseGame();
         if (c == 'q') quit = true;
     }
 }
+void Game::pauseGame(){
+    cout << "  ** PAUSED - nhan P de tiep tuc **";
+    while (true){
+        int c = getch();
+        if (c == 'p' || c == 'P') break;
+    }
+    cout << "\r                                      ";
+}
+
 void Game::rotateBlock(){
     cur->save();
     cur->rotate();                                        // da hinh: moi loai khoi tu xoay
@@ -229,6 +269,8 @@ void Game::gameOver(){
     // TODO (Ngoc): thiet ke giao dien GAME OVER
 }
 void Game::run(){
+    system("title TETRIS");
+    system("mode con cols=56 lines=24");
     while (!quit){
         board.erase(*cur, x, y);
         handleInput();
@@ -237,7 +279,7 @@ void Game::run(){
         else lockBlock();
         if (quit) break;
         board.put(*cur, x, y);
-        renderer.draw(board, NULL, 0, 0);
+        renderer.draw(board, NULL, score, lines);
         _sleep(speed);
     }
 }
