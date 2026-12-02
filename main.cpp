@@ -1,57 +1,88 @@
 #include <iostream>
 #include <conio.h>
 #include <windows.h>
+#include <iomanip>
+#include <cstring>
 
 using namespace std;
 #define H 20
 #define W 15
 
 // ===================== Blocks: mot khoi 4x4 =====================
+// Lop co so. Moi loai khoi ke thua va tu quy dinh cach xoay (da hinh).
 class Blocks {
-public:
+protected:
     char shape[4][4];
+    char bak[4][4];          // ban sao de hoan tac khi xoay khong duoc
+    int  state, bakState;
+    void load(const char* r0, const char* r1, const char* r2, const char* r3){
+        const char* r[4] = {r0, r1, r2, r3};
+        for (int i = 0; i < 4; i++)
+            for (int j = 0; j < 4; j++) shape[i][j] = r[i][j];
+    }
+    void turnRight(){        // quay ma tran 90 do thuan chieu kim dong ho
+        char t[4][4];
+        for (int i = 0; i < 4; i++)
+            for (int j = 0; j < 4; j++) t[j][3-i] = shape[i][j];
+        memcpy(shape, t, sizeof shape);
+    }
+public:
+    Blocks() : state(0), bakState(0) {}
     virtual ~Blocks() {}
     char at(int i, int j) const { return shape[i][j]; }
-    virtual void rotate() {}            // TODO (Huy): xoay khoi
+    virtual void rotate() { turnRight(); }      // mac dinh (T, J, L): 4 huong
+    void save()    { memcpy(bak, shape, sizeof shape); bakState = state; }
+    void restore() { memcpy(shape, bak, sizeof shape); state = bakState; }
 };
 
 // Du lieu cac khoi (lay tu code cua thay)
-const char SHAPES[][4][4] ={
-        {{' ',' ',' ',' '},   // I
-         {' ',' ',' ',' '},
-         {'I','I','I','I'},
-         {' ',' ',' ',' '}},
-        {{' ',' ',' ',' '},   // J
-         {'J',' ',' ',' '},
-         {'J','J','J',' '},
-         {' ',' ',' ',' '}},
-        {{' ',' ',' ',' '},   // L
-         {' ',' ','L',' '},
-         {'L','L','L',' '},
-         {' ',' ',' ',' '}},
-        {{' ',' ',' ',' '},   // O
-         {' ','O','O',' '},
-         {' ','O','O',' '},
-         {' ',' ',' ',' '}},
-        {{' ',' ',' ',' '},   // S
-         {' ','S','S',' '},
-         {'S','S',' ',' '},
-         {' ',' ',' ',' '}},
-        {{' ',' ',' ',' '},   // T
-         {' ','T',' ',' '},
-         {'T','T','T',' '},
-         {' ',' ',' ',' '}},
-        {{' ',' ',' ',' '},   // Z
-         {'Z','Z',' ',' '},
-         {' ','Z','Z',' '},
-         {' ',' ',' ',' '}}
+
+class IBlock : public Blocks {
+public:
+    IBlock() { load("    ","IIII","    ","    "); }
+    void rotate() {                              // chi co 2 trang thai: ngang <-> doc
+        state = 1 - state;
+        if (state) load(" I  "," I  "," I  "," I  ");
+        else       load("    ","IIII","    ","    ");
+    }
 };
+class OBlock : public Blocks {
+public:
+    OBlock() { load("    "," OO "," OO ","    "); }
+    void rotate() {}                             // khoi vuong: xoay khong doi
+};
+class TBlock : public Blocks { public: TBlock() { load("    "," T  ","TTT ","    "); } };
+class SBlock : public Blocks {
+public:
+    SBlock() { load("    "," SS ","SS  ","    "); }
+    void rotate() {
+        state = 1 - state;
+        if (state) load("    ","S   ","SS  "," S  ");
+        else       load("    "," SS ","SS  ","    ");
+    }
+};
+class ZBlock : public Blocks {
+public:
+    ZBlock() { load("    ","ZZ  "," ZZ ","    "); }
+    void rotate() {
+        state = 1 - state;
+        if (state) load("    "," Z  ","ZZ  ","Z   ");
+        else       load("    ","ZZ  "," ZZ ","    ");
+    }
+};
+class JBlock : public Blocks { public: JBlock() { load("    ","J   ","JJJ ","    "); } };
+class LBlock : public Blocks { public: LBlock() { load("    ","  L ","LLL ","    "); } };
 
 Blocks* newBlock(int t){
-    Blocks* b = new Blocks();
-    for (int i = 0; i < 4; i++)
-        for (int j = 0; j < 4; j++) b->shape[i][j] = SHAPES[t][i][j];
-    return b;
+    switch (t){
+        case 0:  return new IBlock();
+        case 1:  return new OBlock();
+        case 2:  return new TBlock();
+        case 3:  return new SBlock();
+        case 4:  return new ZBlock();
+        case 5:  return new JBlock();
+        default: return new LBlock();
+    }
 }
 
 // ===================== Board: ban co =====================
@@ -169,6 +200,21 @@ public:
     }
     void draw(const Board& board, const Blocks* next, int score, int lines);
     void drawGameOver();
+private:
+    void drawPanel(int i, int score, int lines){
+        switch (i){
+            case 8:  cout << "   +---------------+"; break;
+            case 9:  cout << "   | SCORE: " << left << setw(7) << score << "|"; break;
+            case 10: cout << "   | LINES: " << left << setw(7) << lines << "|"; break;
+            case 11: cout << "   +---------------+"; break;
+            case 13: cout << "          +---+"; break;
+            case 14: cout << "          | ^ |  XOAY"; break;
+            case 15: cout << "      +---+---+---+"; break;
+            case 16: cout << "      | < | v | > |"; break;
+            case 17: cout << "      +---+---+---+  MUI TEN"; break;
+            case 18: cout << "   [P] Pause   [Q] Quit"; break;
+        }
+    }
 };
 void Renderer::draw(const Board& board, const Blocks* next, int score, int lines){
     gotoxy(0, 0);   // ve de len cho cu thay cho system("cls") -> het nhap nhay
@@ -176,6 +222,7 @@ void Renderer::draw(const Board& board, const Blocks* next, int score, int lines
     for (int i = 0 ; i < H ; i++){
         for (int j = 0 ; j < W ; j++) drawCell(board.get(i,j));
         drawNext(i, next);
+        drawPanel(i, score, lines);
         setColor(7);
         cout << endl;
     }
@@ -201,6 +248,7 @@ void Renderer::drawGameOver(){
 class Game {
 private:
     Board board;
+    int score, lines;   // hien thi o khung ben phai (Minh se tinh)
     Renderer renderer;
     Blocks* cur;
     Blocks* nxt;   // khoi tiep theo
@@ -210,6 +258,8 @@ private:
 
     void spawn();
     void handleInput();
+    void pauseGame();
+    void rotateBlock();
     void lockBlock();
     void onLinesCleared(int n);
     void gameOver();
@@ -221,6 +271,7 @@ public:
 Game::Game(){
     srand(time(0));
     cur = NULL;
+    score = 0; lines = 0;
     speed = 500;
     quit = false;
     nxt = newBlock(rand()%7);
@@ -238,12 +289,36 @@ void Game::spawn(){
 }
 void Game::handleInput(){
     if (kbhit()){
-        char c = getch();
+        int c = getch();
+        if (c == 224 || c == 0){          // phim mui ten -> doi sang W A S D
+            c = getch();
+            if (c == 75) c = 'a';         // trai
+            else if (c == 77) c = 'd';    // phai
+            else if (c == 80) c = 's';    // xuong nhanh
+            else if (c == 72) c = 'w';    // len = xoay
+        }
+        if (c >= 'A' && c <= 'Z') c += 32;   // cho phep CapsLock
         if (c == 'a' && board.canMove(*cur, x, y, -1, 0)) x--;
         if (c == 'd' && board.canMove(*cur, x, y,  1, 0)) x++;
-        if (c == 'x' && board.canMove(*cur, x, y,  0, 1)) y++;
+        if (c == 's' && board.canMove(*cur, x, y,  0, 1)) y++;
+        if (c == 'w') rotateBlock();
+        if (c == 'p') pauseGame();
         if (c == 'q') quit = true;
     }
+}
+void Game::pauseGame(){
+    cout << "  ** PAUSED - nhan P de tiep tuc **";
+    while (true){
+        int c = getch();
+        if (c == 'p' || c == 'P') break;
+    }
+    cout << "\r                                      ";
+}
+
+void Game::rotateBlock(){
+    cur->save();
+    cur->rotate();                                        // da hinh: moi loai khoi tu xoay
+    if (!board.canMove(*cur, x, y, 0, 0)) cur->restore(); // dung tuong / khoi khac thi hoan lai
 }
 void Game::lockBlock(){
     board.put(*cur, x, y);
@@ -262,6 +337,8 @@ void Game::gameOver(){
 }
 void Game::run(){
     renderer.hideCursor();
+    system("title TETRIS");
+    system("mode con cols=56 lines=24");
     while (!quit){
         board.erase(*cur, x, y);
         handleInput();
@@ -270,7 +347,7 @@ void Game::run(){
         else lockBlock();
         if (quit) break;
         board.put(*cur, x, y);
-        renderer.draw(board, nxt, 0, 0);
+        renderer.draw(board, nxt, score, lines);
         Sleep(speed);
     }
 }
